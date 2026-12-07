@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101923" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Escala de Serviço</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <h1>Escala de Serviço</h1>
+    <button id="install-app" class="primary-button" type="button" hidden>Instalar app</button>
+    <p id="app-status" class="hint" role="status" aria-live="polite"></p>
+
+    <section class="card" aria-labelledby="calendar-heading">
+      <div class="calendar-header">
+        <h2 id="calendar-heading">Calendário de serviço</h2>
+        <div class="month-controls">
+          <button id="previous-month" class="nav-button" type="button" aria-label="Mês anterior">‹</button>
+          <strong id="month-label" aria-live="polite"></strong>
+          <button id="next-month" class="nav-button" type="button" aria-label="Próximo mês">›</button>
+        </div>
+      </div>
+      <p class="calendar-instruction">
+        <span class="instruction-step" aria-hidden="true">1</span>
+        <span><strong>Escolha uma data</strong><br>Toque no calendário para lançar ou editar um serviço.</span>
+      </p>
+      <div class="calendar-weekdays" aria-hidden="true">
+        <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+      </div>
+      <div id="calendar" class="calendar-grid" role="grid" aria-label="Calendário mensal"></div>
+      <section id="day-panel" class="day-panel" aria-labelledby="entry-heading" hidden>
+        <div class="day-panel-header">
+          <h3 id="entry-heading">Lançar serviço <span id="selected-date-label"></span></h3>
+          <button id="close-day-panel" class="nav-button" type="button" aria-label="Fechar registro">×</button>
+        </div>
+        <div class="cycle-break-controls">
+          <button id="mark-ds" class="ds-button" type="button" aria-pressed="false">DS</button>
+          <button id="mark-lp" class="lp-button" type="button" aria-pressed="false">LP</button>
+          <button id="mark-conval" class="conval-button" type="button" aria-pressed="false">Conval</button>
+          <button id="mark-ferias" class="ferias-button" type="button" aria-pressed="false">Férias</button>
+        </div>
+        <form id="shift-form">
+          <input id="editing-id" type="hidden">
+          <div class="form-grid">
+            <div>
+              <label for="shift-start">Início do serviço</label>
+              <input id="shift-start" type="time" required>
+            </div>
+            <div>
+              <label for="shift-end">Fim do serviço</label>
+              <input id="shift-end" type="time" required>
+            </div>
+          </div>
+          <p class="hint">A data é a que você selecionou no calendário. Se o fim for antes do início, será considerado no dia seguinte.</p>
+          <p id="duration-note" class="hint" aria-live="polite">Informe início e fim para calcular a duração.</p>
+          <div>
+            <label for="observation">Observações</label>
+            <textarea id="observation" rows="3" maxlength="500" placeholder="Ex.: serviço reduzido, saída antecipada..."></textarea>
+          </div>
+          <div class="form-actions">
+            <button id="save-shift" class="primary-button" type="submit">Salvar serviço</button>
+            <button id="cancel-edit" type="button" hidden>Cancelar edição</button>
+          </div>
+        </form>
+        <div class="day-records">
+          <h4>Serviços registrados nesta data</h4>
+          <div id="day-entries"></div>
+        </div>
+      </section>
+      <div class="calendar-legend" aria-label="Legenda dos turnos">
+        <span><i class="legend-swatch day" aria-hidden="true"></i>Diurno: 06:00–17:29</span>
+        <span><i class="legend-swatch night" aria-hidden="true"></i>Noturno: 17:30–05:59</span>
+        <span><i class="legend-swatch leave" aria-hidden="true"></i>Folga marcada</span>
+        <span><i class="legend-swatch ds" aria-hidden="true"></i>DS: reinicia a contagem</span>
+        <span><i class="legend-swatch lp" aria-hidden="true"></i>LP: reinicia a contagem</span>
+        <span><i class="legend-swatch conval" aria-hidden="true"></i>Conval: reinicia a contagem</span>
+        <span><i class="legend-swatch ferias" aria-hidden="true"></i>Férias: reinicia a contagem</span>
+        <span><i class="milestone-legend-number" aria-hidden="true">14</i>Dia que completa a meta</span>
+      </div>
+      <div class="cycle-summary">
+        <p id="worked-days-count" class="worked-days-box" aria-live="polite"></p>
+        <div id="cycle-progress" class="cycle-progress" role="progressbar"
+             aria-label="Progresso do ciclo de dias trabalhados" aria-valuemin="0"
+             aria-valuemax="14" aria-valuenow="0" aria-valuetext="0 de 14 dias">
+          <span id="cycle-progress-fill" class="cycle-progress-fill"></span>
+        </div>
+      </div>
+      <p id="storage-status" class="hint" role="status" aria-live="polite" hidden></p>
+    </section>
+
+    <section class="card" aria-labelledby="leave-heading">
+      <h2 id="leave-heading">Marcar Folga</h2>
+      <p id="leave-status" class="summary-copy" aria-live="polite"></p>
+      <p id="leave-selection" class="hint"></p>
+      <div class="leave-choice-controls">
+        <div>
+          <label for="leave-date">Dia da folga</label>
+          <input id="leave-date" type="date">
+        </div>
+        <button id="mark-leave" class="primary-button" type="button">Marcar como folga</button>
+      </div>
+      <div id="leave-list" class="leave-list"></div>
+    </section>
+
+  </main>
+
+  <dialog id="milestone-dialog" class="milestone-dialog" aria-labelledby="milestone-title" aria-describedby="milestone-message">
+    <div class="milestone-dialog-content">
+      <span class="milestone-icon" aria-hidden="true">14</span>
+      <p class="milestone-eyebrow">CONQUISTA</p>
+      <h2 id="milestone-title">Meta alcançada!</h2>
+      <p id="milestone-message">Você completou 14 dias de serviço e conquistou uma nova folga.</p>
+      <button id="close-milestone-dialog" class="primary-button" type="button">Entendi</button>
+    </div>
+  </dialog>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var storageKey = "escala-registros";
+      var calendar = document.getElementById("calendar");
+      var monthLabel = document.getElementById("month-label");
+      var selectedDateLabel = document.getElementById("selected-date-label");
+      var form = document.getElementById("shift-form");
+      var startInput = document.getElementById("shift-start");
+      var endInput = document.getElementById("shift-end");
+      var observationInput = document.getElementById("observation");
+      var editingIdInput = document.getElementById("editing-id");
+      var durationNote = document.getElementById("duration-note");
+      var dayEntries = document.getElementById("day-entries");
+      var workedDaysCount = document.getElementById("worked-days-count");
+      var cycleProgress = document.getElementById("cycle-progress");
+      var cycleProgressFill = document.getElementById("cycle-progress-fill");
+      var storageStatus = document.getElementById("storage-status");
+      var installButton = document.getElementById("install-app");
+      var appStatus = document.getElementById("app-status");
+      var milestoneDialog = document.getElementById("milestone-dialog");
+      var closeMilestoneDialogButton = document.getElementById("close-milestone-dialog");
+      var cancelEditButton = document.getElementById("cancel-edit");
+      var dayPanel = document.getElementById("day-panel");
+      var closeDayPanelButton = document.getElementById("close-day-panel");
+      var leaveStatus = document.getElementById("leave-status");
+      var leaveSelection = document.getElementById("leave-selection");
+      var leaveButton = document.getElementById("mark-leave");
+      var leaveDateInput = document.getElementById("leave-date");
+      var leaveList = document.getElementById("leave-list");
+      var cycleBreakButtons = {
+        DS: document.getElementById("mark-ds"),
+        LP: document.getElementById("mark-lp"),
+        CONVAL: document.getElementById("mark-conval"),
+        FERIAS: document.getElementById("mark-ferias")
+      };
+      var cycleBreakLabels = { DS: "DS", LP: "LP", CONVAL: "Conval", FERIAS: "Férias" };
+      var cycleBreakDescriptions = {
+        DS: "dispensa do serviço",
+        LP: "licença-prêmio",
+        CONVAL: "convalescença",
+        FERIAS: "férias"
+      };
+      var cycleBreakClassNames = {
+        DS: "ds-day",
+        LP: "lp-day",
+        CONVAL: "conval-day",
+        FERIAS: "ferias-day"
+      };
+      var cycleBreakTypes = ["DS", "LP", "CONVAL", "FERIAS"];
+      var saveShiftButton = document.getElementById("save-shift");
+      var selectedDate = "";
+      var isDayPanelOpen = false;
+      var visibleMonth = new Date();
+      visibleMonth.setDate(1);
+      var storageError = "";
+      var entries = loadEntries();
+      var leaveDays = loadLeaveDays();
+      var dsState = loadDsState();
+      var cycleBreakDays = {
+        DS: dsState.days,
+        LP: dsState.lpDays,
+        CONVAL: dsState.convalDays,
+        FERIAS: dsState.feriasDays
+      };
+      var earnedLeaveOffset = dsState.earnedLeaveOffset;
+
+      function dateKey(date) {
+        return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") +
+          "-" + String(date.getDate()).padStart(2, "0");
+      }
+
+      function parseDateKey(key) {
+        var parts = key.split("-").map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function loadEntries() {
+        var saved;
+        try {
+          saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        } catch (error) {
+          storageError = "Não foi possível ler os serviços salvos. Os registros inválidos foram ignorados.";
+          return [];
+        }
+        if (!Array.isArray(saved)) {
+          storageError = "Os serviços salvos estão em um formato inválido e foram ignorados.";
+          return [];
+        }
+        var validEntries = saved.filter(function (entry) {
+            return entry && typeof entry.id === "string" &&
+              typeof entry.start === "string" && typeof entry.end === "string" &&
+              !isNaN(new Date(entry.start).getTime()) && !isNaN(new Date(entry.end).getTime());
+          });
+        if (validEntries.length !== saved.length) {
+          storageError = "Alguns serviços salvos estavam inválidos e foram ignorados.";
+        }
+        return validEntries;
+      }
+
+      function loadLeaveDays() {
+        var saved;
+        try {
+          saved = JSON.parse(localStorage.getItem("escala-folgas") || "[]");
+        } catch (error) {
+          storageError = "Não foi possível ler as folgas salvas. Os dados inválidos foram ignorados.";
+          return [];
+        }
+        if (!Array.isArray(saved)) {
+          storageError = "As folgas salvas estão em um formato inválido e foram ignoradas.";
+          return [];
+        }
+        return saved.filter(function (key, index) {
+          if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+          var date = parseDateKey(key);
+          return dateKey(date) === key && saved.indexOf(key) === index;
+        });
+      }
+
+      function loadDsState() {
+        var saved;
+        try {
+          saved = JSON.parse(localStorage.getItem("escala-ds") || "[]");
+        } catch (error) {
+          storageError = "Não foi possível ler os dias de afastamento salvos. Os dados inválidos foram ignorados.";
+          return {
+            days: [],
+            lpDays: [],
+            convalDays: [],
+            feriasDays: [],
+            earnedLeaveOffset: 0
+          };
+        }
+        var savedDays = Array.isArray(saved)
+          ? saved
+          : saved && (Array.isArray(saved.dsDays) ? saved.dsDays : saved.days);
+        function optionalSavedDays(field) {
+          if (Array.isArray(saved) || !saved || saved[field] === undefined) return [];
+          if (!Array.isArray(saved[field])) {
+            storageError = "Os dias de afastamento salvos estavam em formato inválido e foram ignorados.";
+            return [];
+          }
+          return saved[field];
+        }
+        var savedDaysByType = {
+          DS: savedDays,
+          LP: optionalSavedDays("lpDays"),
+          CONVAL: optionalSavedDays("convalDays"),
+          FERIAS: optionalSavedDays("feriasDays")
+        };
+        var savedOffset = Array.isArray(saved) ? 0 : saved && saved.earnedLeaveOffset;
+        if (!Array.isArray(savedDays)) {
+          storageError = "Os dias DS salvos estão em um formato inválido e foram ignorados.";
+          return {
+            days: [],
+            lpDays: [],
+            convalDays: [],
+            feriasDays: [],
+            earnedLeaveOffset: 0
+          };
+        }
+        function validDateKeys(days) {
+          return days.filter(function (key, index) {
+            if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+            var date = parseDateKey(key);
+            return dateKey(date) === key && days.indexOf(key) === index;
+          });
+        }
+        var validDaysByType = {};
+        cycleBreakTypes.forEach(function (type) {
+          var validDays = validDateKeys(savedDaysByType[type]);
+          if (validDays.length !== savedDaysByType[type].length) {
+            storageError = "Alguns dias de interrupção salvos eram inválidos ou conflitantes e foram ignorados.";
+          }
+          validDaysByType[type] = validDays;
+        });
+        var claimedDates = [];
+        cycleBreakTypes.forEach(function (type) {
+          var validDays = validDaysByType[type];
+          validDaysByType[type] = validDays.filter(function (key) {
+            if (claimedDates.indexOf(key) !== -1) {
+              storageError = "Alguns dias de interrupção salvos eram inválidos ou conflitantes e foram ignorados.";
+              return false;
+            }
+            claimedDates.push(key);
+            return true;
+          });
+        });
+        var validOffset = Number.isInteger(savedOffset) && savedOffset >= 0;
+        if (!Array.isArray(saved) && !validOffset) {
+          storageError = "O saldo de folgas salvas estava inválido e foi reiniciado.";
+        }
+        return {
+          days: validDaysByType.DS,
+          lpDays: validDaysByType.LP,
+          convalDays: validDaysByType.CONVAL,
+          feriasDays: validDaysByType.FERIAS,
+          earnedLeaveOffset: validOffset ? savedOffset : 0
+        };
+      }
+
+      function persistEntries() {
+        localStorage.setItem(storageKey, JSON.stringify(entries));
+      }
+
+      function persistLeaveDays() {
+        localStorage.setItem("escala-folgas", JSON.stringify(leaveDays));
+      }
+
+      function persistDsState() {
+        localStorage.setItem("escala-ds", JSON.stringify({
+          dsDays: cycleBreakDays.DS,
+          lpDays: cycleBreakDays.LP,
+          convalDays: cycleBreakDays.CONVAL,
+          feriasDays: cycleBreakDays.FERIAS,
+          earnedLeaveOffset: earnedLeaveOffset
+        }));
+      }
+
+      function isCounted(entry) {
+        return (new Date(entry.end) - new Date(entry.start)) >= 12 * 60 * 60 * 1000;
+      }
+
+      function countedDayKeys() {
+        var days = {};
+        entries.forEach(function (entry) {
+          if (isCounted(entry)) days[entry.start.slice(0, 10)] = true;
+        });
+        return Object.keys(days).sort();
+      }
+
+      function countedDayCycles() {
+        var days = countedDayKeys();
+        var resetDates = cycleBreakTypes.reduce(function (dates, type) {
+          return dates.concat(cycleBreakDays[type]);
+        }, []).sort();
+        var cycles = [];
+        var currentCycle = [];
+        var dayIndex = 0;
+        var resetIndex = 0;
+
+        while (dayIndex < days.length || resetIndex < resetDates.length) {
+          if (resetIndex < resetDates.length &&
+              (dayIndex >= days.length || resetDates[resetIndex] < days[dayIndex])) {
+            cycles.push(currentCycle);
+            currentCycle = [];
+            resetIndex += 1;
+          } else {
+            currentCycle.push(days[dayIndex]);
+            dayIndex += 1;
+          }
+        }
+        cycles.push(currentCycle);
+        return cycles;
+      }
+
+      function cycleBreakTypeOnDate(key) {
+        if (!key) return "";
+        for (var index = 0; index < cycleBreakTypes.length; index += 1) {
+          var type = cycleBreakTypes[index];
+          if (cycleBreakDays[type].indexOf(key) !== -1) return type;
+        }
+        return "";
+      }
+
+      function earnedLeaveCountFromCycles() {
+        return countedDayCycles().reduce(function (earned, cycle) {
+          return earned + Math.floor(cycle.length / 14);
+        }, 0);
+      }
+
+      function earnedLeaveCount() {
+        return earnedLeaveCountFromCycles() + earnedLeaveOffset;
+      }
+
+      function milestoneDayKeys() {
+        var milestones = {};
+        countedDayCycles().forEach(function (cycle) {
+          cycle.forEach(function (key, index) {
+            if ((index + 1) % 14 === 0) milestones[key] = true;
+          });
+        });
+        return milestones;
+      }
+
+      function countedDaysInCurrentCycle() {
+        var cycles = countedDayCycles();
+        return cycles[cycles.length - 1].length % 14;
+      }
+
+      function formatDate(date, options) {
+        return new Intl.DateTimeFormat("pt-BR", options).format(date);
+      }
+
+      function formatDateTime(value) {
+        return formatDate(new Date(value), { dateStyle: "short", timeStyle: "short" });
+      }
+
+      function formatDuration(start, end) {
+        var minutes = Math.round((new Date(end) - new Date(start)) / 60000);
+        var hours = Math.floor(minutes / 60);
+        var remainder = minutes % 60;
+        return hours + " h" + (remainder ? " " + remainder + " min" : "");
+      }
+
+      function entriesForDate(key) {
+        return entries.filter(function (entry) {
+          return entry.start.slice(0, 10) === key;
+        }).sort(function (a, b) {
+          return a.start.localeCompare(b.start);
+        });
+      }
+
+      function isNightEntry(entry) {
+        var start = new Date(entry.start);
+        var startMinutes = start.getHours() * 60 + start.getMinutes();
+        return startMinutes >= 17 * 60 + 30 || startMinutes < 6 * 60;
+      }
+
+      function renderCycleBreakControls() {
+        var currentType = cycleBreakTypeOnDate(selectedDate);
+        var isLeave = selectedDate && leaveDays.indexOf(selectedDate) !== -1;
+        var hasService = selectedDate && entriesForDate(selectedDate).length > 0;
+        var blocked = Boolean(isLeave || hasService);
+        cycleBreakTypes.forEach(function (type) {
+          var isCurrent = currentType === type;
+          var button = cycleBreakButtons[type];
+          button.disabled = !selectedDate || (!isCurrent && (blocked || Boolean(currentType)));
+          button.setAttribute("aria-pressed", String(isCurrent));
+          button.setAttribute("aria-label", cycleBreakActionLabel(
+            type, isCurrent, currentType && !isCurrent ? currentType : "", isLeave, hasService
+          ));
+        });
+      }
+
+      function cycleBreakActionLabel(type, isCurrent, isOther, isLeave, hasService) {
+        var label = cycleBreakLabels[type];
+        if (isCurrent) return "Cancelar " + label + " nesta data";
+        if (isOther) return "Cancele " + cycleBreakLabels[isOther] +
+          " desta data antes de marcar " + label;
+        if (hasService) return "Remova os serviços desta data antes de marcar " + label;
+        if (isLeave) return "Cancele a folga desta data antes de marcar " + label;
+        return "Marcar esta data como " + label;
+      }
+
+      function renderCalendar() {
+        calendar.textContent = "";
+        monthLabel.textContent = formatDate(visibleMonth, { month: "long", year: "numeric" });
+        var firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
+        var offset = (firstDay.getDay() + 6) % 7;
+        var daysInMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0).getDate();
+        var milestoneDays = milestoneDayKeys();
+
+        for (var blank = 0; blank < offset; blank += 1) {
+          var emptyCell = document.createElement("span");
+          emptyCell.className = "calendar-empty";
+          emptyCell.setAttribute("role", "gridcell");
+          calendar.appendChild(emptyCell);
+        }
+
+        for (var day = 1; day <= daysInMonth; day += 1) {
+          var date = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), day);
+          var key = dateKey(date);
+          var dayEntries = entriesForDate(key);
+          var hasCountedEntry = dayEntries.some(isCounted);
+          var hasDayEntry = dayEntries.some(function (entry) { return !isNightEntry(entry); });
+          var hasNightEntry = dayEntries.some(isNightEntry);
+          var isLeave = leaveDays.indexOf(key) !== -1;
+          var resetType = cycleBreakTypeOnDate(key);
+          var isMilestone = milestoneDays[key] === true;
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "calendar-day";
+          button.setAttribute("data-date", key);
+          button.setAttribute("role", "gridcell");
+          button.setAttribute("aria-expanded", String(isDayPanelOpen && key === selectedDate));
+          button.setAttribute("aria-controls", "day-panel");
+          button.setAttribute("aria-label", formatDate(date, { dateStyle: "full" }) +
+            (dayEntries.length ? ", " + dayEntries.length + " serviço(s) registrado(s), " +
+              (hasDayEntry && hasNightEntry ? "diurno e noturno" : hasNightEntry ? "noturno" : "diurno") : "") +
+            (isLeave ? ", folga marcada" : "") +
+            (resetType ? ", " + cycleBreakLabels[resetType] + " — " +
+              cycleBreakDescriptions[resetType] + " e reinício da contagem" : "") +
+            (isMilestone ? ", meta de 14 dias trabalhados" : ""));
+          if (hasDayEntry && hasNightEntry) button.classList.add("mixed-service");
+          else if (hasDayEntry) button.classList.add("day-service");
+          else if (hasNightEntry) button.classList.add("night-service");
+          if (isLeave) button.classList.add("leave-day");
+          if (resetType) button.classList.add(cycleBreakClassNames[resetType]);
+          if (key === selectedDate) button.classList.add("selected");
+          if (key === dateKey(new Date())) button.classList.add("today");
+
+          var number = document.createElement("span");
+          number.className = "day-number";
+          if (isMilestone) number.classList.add("milestone-day");
+          number.textContent = String(day);
+          button.appendChild(number);
+          if (resetType) {
+            var resetMarker = document.createElement("span");
+            resetMarker.className = "day-marker";
+            resetMarker.textContent = cycleBreakLabels[resetType];
+            button.appendChild(resetMarker);
+          } else if (dayEntries.length) {
+            var marker = document.createElement("span");
+            marker.className = "day-marker";
+            marker.textContent = isLeave ? "Folga" :
+              (hasDayEntry && hasNightEntry ? "Dia/noite" : hasNightEntry ? "Noite" : "Dia") +
+              (hasCountedEntry ? " ✓" : " · <12h");
+            button.appendChild(marker);
+          } else if (isLeave) {
+            var leaveMarker = document.createElement("span");
+            leaveMarker.className = "day-marker";
+            leaveMarker.textContent = "Folga";
+            button.appendChild(leaveMarker);
+          }
+          button.addEventListener("click", (function (dayKey) {
+            return function () {
+              selectedDate = dayKey;
+              isDayPanelOpen = true;
+              resetForm();
+              render();
+            };
+          }(key)));
+          calendar.appendChild(button);
+        }
+      }
+
+      function renderDayEntries() {
+        dayPanel.hidden = !isDayPanelOpen || !selectedDate;
+        renderCycleBreakControls();
+        if (!selectedDate) {
+          dayEntries.textContent = "";
+          return;
+        }
+        var resetType = cycleBreakTypeOnDate(selectedDate);
+        var isCycleBreak = Boolean(resetType);
+        startInput.disabled = isCycleBreak;
+        endInput.disabled = isCycleBreak;
+        observationInput.disabled = isCycleBreak;
+        saveShiftButton.disabled = isCycleBreak;
+        var date = parseDateKey(selectedDate);
+        selectedDateLabel.textContent = "— " + formatDate(date, { dateStyle: "full" });
+        dayEntries.textContent = "";
+        var selectedEntries = entriesForDate(selectedDate);
+        if (!selectedEntries.length) {
+          var empty = document.createElement("p");
+          empty.className = "empty-state";
+          empty.textContent = isCycleBreak
+            ? "Esta data está marcada como " + cycleBreakLabels[resetType] + "."
+            : "Nenhum serviço registrado neste dia.";
+          dayEntries.appendChild(empty);
+          return;
+        }
+
+        selectedEntries.forEach(function (entry) {
+          var article = document.createElement("article");
+          article.className = "entry-item";
+          var details = document.createElement("div");
+          var time = document.createElement("strong");
+          time.textContent = formatDateTime(entry.start) + " até " + formatDateTime(entry.end);
+          details.appendChild(time);
+
+          var duration = document.createElement("p");
+          duration.className = "entry-meta";
+          duration.textContent = formatDuration(entry.start, entry.end) +
+            (isCounted(entry) ? " — conta para a meta" : " — menos de 12 h, não conta");
+          details.appendChild(duration);
+
+          if (entry.observation) {
+            var observation = document.createElement("p");
+            observation.className = "entry-observation";
+            observation.textContent = entry.observation;
+            details.appendChild(observation);
+          }
+
+          var actions = document.createElement("div");
+          actions.className = "entry-actions";
+          var editButton = document.createElement("button");
+          editButton.type = "button";
+          editButton.textContent = "Editar";
+          editButton.addEventListener("click", function () { editEntry(entry); });
+          var deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "danger-button";
+          deleteButton.textContent = "Excluir serviço";
+          deleteButton.addEventListener("click", function () { deleteEntry(entry.id); });
+          actions.appendChild(editButton);
+          actions.appendChild(deleteButton);
+          article.appendChild(details);
+          article.appendChild(actions);
+          dayEntries.appendChild(article);
+        });
+      }
+
+      function renderWorkedDaysCount() {
+        var days = countedDaysInCurrentCycle();
+        workedDaysCount.textContent = days + " de 14 dias neste ciclo";
+        cycleProgress.setAttribute("aria-valuenow", String(days));
+        cycleProgress.setAttribute("aria-valuetext", days + " de 14 dias");
+        cycleProgressFill.style.width = (days / 14 * 100) + "%";
+      }
+
+      function renderLeaves() {
+        var earned = earnedLeaveCount();
+        var available = Math.max(earned - leaveDays.length, 0);
+        var alreadyMarked = selectedDate && leaveDays.indexOf(selectedDate) !== -1;
+        var isPastDate = selectedDate && selectedDate < dateKey(new Date());
+        var hasService = selectedDate && entriesForDate(selectedDate).length > 0;
+        var resetType = cycleBreakTypeOnDate(selectedDate);
+        var daysInCurrentCycle = countedDaysInCurrentCycle();
+        var daysToNextLeave = 14 - daysInCurrentCycle;
+        var daysToNextLeaveText = daysToNextLeave + (daysToNextLeave === 1
+          ? " dia trabalhado"
+          : " dias trabalhados");
+
+        if (available > 0) {
+          leaveStatus.textContent = available === 1
+            ? "Você conquistou 1 folga e ela ainda não foi marcada. Escolha a data e clique em “Marcar como folga”."
+            : "Você tem " + available + " folgas disponíveis e ainda não marcadas. Escolha as datas e clique em “Marcar como folga”.";
+        } else if (leaveDays.length > earned) {
+          leaveStatus.textContent = "Há mais folgas marcadas do que a contagem atual de dias permite. Confira seus registros.";
+        } else if (earned > 0) {
+          leaveStatus.textContent = "Você já marcou as " + leaveDays.length + " folga(s) conquistada(s). Faltam " +
+            daysToNextLeaveText + " para a próxima.";
+        } else {
+          leaveStatus.textContent = "Folgas conquistadas: 0. Faltam " +
+            daysToNextLeaveText + " para a próxima.";
+        }
+
+        if (!selectedDate) {
+          leaveSelection.textContent = "Escolha uma data no campo ou selecione um dia no calendário.";
+        } else {
+          leaveSelection.textContent = "Data escolhida para a folga: " +
+            formatDate(parseDateKey(selectedDate), { dateStyle: "full" }) + ".";
+        }
+        leaveDateInput.min = dateKey(new Date());
+        leaveDateInput.value = selectedDate;
+        leaveDateInput.disabled = available === 0;
+        leaveButton.disabled = !selectedDate || available === 0 || alreadyMarked ||
+          isPastDate || hasService || Boolean(resetType);
+        if (alreadyMarked) {
+          leaveSelection.textContent += " Esta data já está marcada como folga.";
+        } else if (resetType) {
+          leaveSelection.textContent += " Cancele " + cycleBreakLabels[resetType] +
+            " desta data antes de marcar folga.";
+        } else if (isPastDate) {
+          leaveSelection.textContent += " Escolha uma data de hoje em diante.";
+        } else if (hasService) {
+          leaveSelection.textContent += " Remova o serviço registrado nesta data antes de marcar folga.";
+        }
+
+        leaveList.textContent = "";
+        if (!leaveDays.length) {
+          var empty = document.createElement("p");
+          empty.className = "empty-state";
+          empty.textContent = "Nenhuma folga marcada.";
+          leaveList.appendChild(empty);
+          return;
+        }
+
+        leaveDays.slice().sort().forEach(function (key) {
+          var item = document.createElement("div");
+          item.className = "leave-item";
+          var dateLabel = document.createElement("span");
+          dateLabel.textContent = formatDate(parseDateKey(key), { dateStyle: "full" });
+          var removeButton = document.createElement("button");
+          removeButton.type = "button";
+          removeButton.className = "danger-button";
+          removeButton.textContent = "Cancelar folga";
+          removeButton.addEventListener("click", function () {
+            leaveDays = leaveDays.filter(function (leaveDate) { return leaveDate !== key; });
+            persistLeaveDays();
+            render();
+          });
+          item.appendChild(dateLabel);
+          item.appendChild(removeButton);
+          leaveList.appendChild(item);
+        });
+      }
+
+      function nextAvailableLeaveDate() {
+        var date = parseDateKey(dateKey(new Date()));
+        var key = dateKey(date);
+        while (leaveDays.indexOf(key) !== -1 || cycleBreakTypeOnDate(key) ||
+            entriesForDate(key).length > 0) {
+          date.setDate(date.getDate() + 1);
+          key = dateKey(date);
+        }
+        return key;
+      }
+
+      function ensureAvailableLeaveDateSelected() {
+        var available = earnedLeaveCount() - leaveDays.length;
+        if (available <= 0 || selectedDate) return;
+
+        selectedDate = nextAvailableLeaveDate();
+        var date = parseDateKey(selectedDate);
+        visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+        isDayPanelOpen = false;
+      }
+
+      function render() {
+        ensureAvailableLeaveDateSelected();
+        renderCalendar();
+        renderDayEntries();
+        renderWorkedDaysCount();
+        renderLeaves();
+        updateDurationNote();
+        storageStatus.textContent = storageError;
+        storageStatus.hidden = !storageError;
+        if (isDayPanelOpen && selectedDate) positionDayPanel(selectedDate);
+      }
+
+      function positionDayPanel(key) {
+        var dayButton = calendar.querySelector('[data-date="' + key + '"]');
+        if (!dayButton || dayPanel.hidden) return;
+
+        var dayRect = dayButton.getBoundingClientRect();
+        var panelRect = dayPanel.getBoundingClientRect();
+        var margin = 12;
+        var gap = 8;
+        var left = dayRect.right + gap;
+        if (left + panelRect.width > window.innerWidth - margin) {
+          left = dayRect.left - panelRect.width - gap;
+        }
+        if (left < margin || left + panelRect.width > window.innerWidth - margin) {
+          left = Math.max(margin, (window.innerWidth - panelRect.width) / 2);
+        }
+
+        var top = dayRect.top;
+        if (top + panelRect.height > window.innerHeight - margin &&
+            dayRect.bottom - panelRect.height >= margin) {
+          top = dayRect.bottom - panelRect.height;
+        }
+        top = Math.max(margin, Math.min(top, window.innerHeight - panelRect.height - margin));
+        dayPanel.style.left = Math.round(left) + "px";
+        dayPanel.style.top = Math.round(top) + "px";
+      }
+
+      function setTimeInputs(start, end) {
+        startInput.value = start;
+        endInput.value = end;
+      }
+
+      function defaultStart() {
+        return "07:00";
+      }
+
+      function defaultEnd() {
+        return "19:00";
+      }
+
+      function resetForm() {
+        form.reset();
+        editingIdInput.value = "";
+        setTimeInputs(defaultStart(), defaultEnd());
+        document.getElementById("save-shift").textContent = "Salvar serviço";
+        cancelEditButton.hidden = true;
+        updateDurationNote();
+      }
+
+      function getShiftDateTimes(startTime, endTime) {
+        if (!selectedDate || !startTime || !endTime) return null;
+        var endDate = selectedDate;
+        if (endTime < startTime) {
+          var nextDate = parseDateKey(selectedDate);
+          nextDate.setDate(nextDate.getDate() + 1);
+          endDate = dateKey(nextDate);
+        }
+        return {
+          start: selectedDate + "T" + startTime,
+          end: endDate + "T" + endTime
+        };
+      }
+
+      function updateDurationNote() {
+        var resetType = cycleBreakTypeOnDate(selectedDate);
+        if (selectedDate && resetType) {
+          durationNote.textContent = "Esta data está marcada como " + cycleBreakLabels[resetType] +
+            ". Cancele " + cycleBreakLabels[resetType] + " antes de registrar serviço.";
+          durationNote.className = "hint validation-warning";
+          return;
+        }
+        if (!selectedDate || !startInput.value || !endInput.value) {
+          durationNote.textContent = selectedDate
+            ? "Informe início e fim para calcular a duração."
+            : "Selecione um dia no calendário para lançar um serviço.";
+          durationNote.className = "hint";
+          return;
+        }
+        var dateTimes = getShiftDateTimes(startInput.value, endInput.value);
+        var duration = new Date(dateTimes.end) - new Date(dateTimes.start);
+        if (duration <= 0) {
+          durationNote.textContent = "O horário de fim deve ser posterior ao início.";
+          durationNote.className = "hint validation-error";
+        } else if (duration < 12 * 60 * 60 * 1000) {
+          durationNote.textContent = "Duração: " + formatDuration(dateTimes.start, dateTimes.end) +
+            ". Com menos de 12 horas, este serviço não contará para a meta.";
+          durationNote.className = "hint validation-warning";
+        } else {
+          durationNote.textContent = "Duração: " + formatDuration(dateTimes.start, dateTimes.end) +
+            ". Este serviço contará como dia trabalhado.";
+          durationNote.className = "hint validation-success";
+        }
+      }
+
+      function editEntry(entry) {
+        editingIdInput.value = entry.id;
+        startInput.value = entry.start.slice(11, 16);
+        endInput.value = entry.end.slice(11, 16);
+        observationInput.value = entry.observation || "";
+        document.getElementById("save-shift").textContent = "Salvar alterações";
+        cancelEditButton.hidden = false;
+        updateDurationNote();
+      }
+
+      function deleteEntry(id) {
+        entries = entries.filter(function (entry) { return entry.id !== id; });
+        persistEntries();
+        resetForm();
+        render();
+      }
+
+      function toggleCycleBreak(type) {
+        if (!selectedDate) return;
+        if (cycleBreakTypes.indexOf(type) === -1) return;
+        var isCurrent = cycleBreakDays[type].indexOf(selectedDate) !== -1;
+        var currentType = cycleBreakTypeOnDate(selectedDate);
+        if (!isCurrent && (currentType || leaveDays.indexOf(selectedDate) !== -1 ||
+            entriesForDate(selectedDate).length > 0)) {
+          renderCycleBreakControls();
+          return;
+        }
+        var earnedBefore = earnedLeaveCount();
+        cycleBreakDays[type] = isCurrent
+          ? cycleBreakDays[type].filter(function (key) { return key !== selectedDate; })
+          : cycleBreakDays[type].concat([selectedDate]);
+        earnedLeaveOffset = Math.max(0, earnedBefore - earnedLeaveCountFromCycles());
+        persistDsState();
+        resetForm();
+        render();
+      }
+
+      cycleBreakTypes.forEach(function (type) {
+        cycleBreakButtons[type].addEventListener("click", function () {
+          toggleCycleBreak(type);
+        });
+      });
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!selectedDate || !startInput.value || !endInput.value) {
+          updateDurationNote();
+          return;
+        }
+        var dateTimes = getShiftDateTimes(startInput.value, endInput.value);
+        var start = dateTimes.start;
+        var end = dateTimes.end;
+        var duration = new Date(end) - new Date(start);
+        var resetType = cycleBreakTypeOnDate(selectedDate);
+        if (resetType) {
+          durationNote.textContent = "Esta data está marcada como " + cycleBreakLabels[resetType] +
+            ". Cancele " + cycleBreakLabels[resetType] + " antes de registrar serviço.";
+          durationNote.className = "hint validation-error";
+          return;
+        }
+        if (leaveDays.indexOf(selectedDate) !== -1) {
+          durationNote.textContent = "Esta data está marcada como folga. Cancele a folga antes de registrar serviço.";
+          durationNote.className = "hint validation-error";
+          return;
+        }
+        if (duration <= 0) {
+          updateDurationNote();
+          return;
+        }
+
+        var earnedBefore = earnedLeaveCount();
+        var id = editingIdInput.value || String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+        var updated = {
+          id: id,
+          start: start,
+          end: end,
+          observation: observationInput.value.trim()
+        };
+        var existingIndex = entries.findIndex(function (entry) { return entry.id === id; });
+        if (existingIndex >= 0) entries[existingIndex] = updated;
+        else entries.push(updated);
+
+        var earnedAfter = earnedLeaveCount();
+        var earnedNewLeave = earnedBefore < earnedAfter;
+        selectedDate = start.slice(0, 10);
+        var selected = parseDateKey(selectedDate);
+        visibleMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
+        persistEntries();
+        resetForm();
+        isDayPanelOpen = false;
+        render();
+        if (earnedNewLeave) {
+          milestoneDialog.showModal();
+        }
+      });
+
+      closeMilestoneDialogButton.addEventListener("click", function () {
+        milestoneDialog.close();
+      });
+
+      startInput.addEventListener("input", updateDurationNote);
+      endInput.addEventListener("input", updateDurationNote);
+      cancelEditButton.addEventListener("click", resetForm);
+      closeDayPanelButton.addEventListener("click", function () {
+        isDayPanelOpen = false;
+        resetForm();
+        render();
+      });
+      window.addEventListener("resize", function () {
+        if (isDayPanelOpen && selectedDate) positionDayPanel(selectedDate);
+      });
+      window.addEventListener("scroll", function () {
+        if (isDayPanelOpen && selectedDate) positionDayPanel(selectedDate);
+      }, true);
+
+      leaveButton.addEventListener("click", function () {
+        var earned = earnedLeaveCount();
+        if (leaveDays.length >= earned || leaveDays.indexOf(selectedDate) !== -1 ||
+            cycleBreakTypeOnDate(selectedDate) ||
+            entriesForDate(selectedDate).length > 0 ||
+            selectedDate < dateKey(new Date())) {
+          renderLeaves();
+          return;
+        }
+        leaveDays.push(selectedDate);
+        persistLeaveDays();
+        render();
+      });
+      leaveDateInput.addEventListener("change", function () {
+        if (!leaveDateInput.value) return;
+        selectedDate = leaveDateInput.value;
+        var date = parseDateKey(selectedDate);
+        visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+        isDayPanelOpen = false;
+        resetForm();
+        render();
+      });
+
+      document.getElementById("previous-month").addEventListener("click", function () {
+        visibleMonth.setMonth(visibleMonth.getMonth() - 1);
+        isDayPanelOpen = false;
+        render();
+      });
+      document.getElementById("next-month").addEventListener("click", function () {
+        visibleMonth.setMonth(visibleMonth.getMonth() + 1);
+        isDayPanelOpen = false;
+        render();
+      });
+
+      var deferredInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        installButton.hidden = false;
+      });
+      installButton.addEventListener("click", async function () {
+        if (!deferredInstallPrompt) return;
+        await deferredInstallPrompt.prompt();
+        var choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installButton.hidden = true;
+        if (choice.outcome === "accepted") {
+          appStatus.textContent = "App instalado no dispositivo.";
+        }
+      });
+      window.addEventListener("appinstalled", function () {
+        deferredInstallPrompt = null;
+        installButton.hidden = true;
+        appStatus.textContent = "App instalado no dispositivo.";
+      });
+
+      setTimeInputs(defaultStart(), defaultEnd());
+      render();
+      if ("serviceWorker" in navigator && window.isSecureContext &&
+          window.location.protocol !== "file:") {
+        appStatus.textContent = "Preparando recursos para uso offline...";
+        var serviceWorkerTimeout;
+        var serviceWorkerTimeoutPromise = new Promise(function (resolve, reject) {
+          serviceWorkerTimeout = window.setTimeout(function () {
+            reject(new Error("O cache offline não ficou ativo."));
+          }, 10000);
+        });
+        navigator.serviceWorker.register("./service-worker.js").then(function () {
+          return Promise.race([navigator.serviceWorker.ready, serviceWorkerTimeoutPromise]);
+        }).then(function () {
+          window.clearTimeout(serviceWorkerTimeout);
+          appStatus.textContent = "App pronto para uso offline após o primeiro acesso.";
+        }).catch(function (error) {
+          window.clearTimeout(serviceWorkerTimeout);
+          appStatus.textContent = "Não foi possível ativar o modo offline.";
+          console.error("Falha ao registrar o service worker:", error);
+        });
+      } else {
+        appStatus.textContent = "Para instalar e usar offline, abra o app por um endereço HTTPS.";
+      }
+    }());
+  </script>
+</body>
+</html>

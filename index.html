@@ -629,7 +629,6 @@
         var earned = earnedLeaveCount();
         var available = Math.max(earned - leaveDays.length, 0);
         var alreadyMarked = selectedDate && leaveDays.indexOf(selectedDate) !== -1;
-        var isPastDate = selectedDate && selectedDate < dateKey(new Date());
         var hasService = selectedDate && entriesForDate(selectedDate).length > 0;
         var resetType = cycleBreakTypeOnDate(selectedDate);
         var daysInCurrentCycle = countedDaysInCurrentCycle();
@@ -658,18 +657,15 @@
           leaveSelection.textContent = "Data escolhida para a folga: " +
             formatDate(parseDateKey(selectedDate), { dateStyle: "full" }) + ".";
         }
-        leaveDateInput.min = dateKey(new Date());
         leaveDateInput.value = selectedDate;
         leaveDateInput.disabled = available === 0;
         leaveButton.disabled = !selectedDate || available === 0 || alreadyMarked ||
-          isPastDate || hasService || Boolean(resetType);
+          hasService || Boolean(resetType);
         if (alreadyMarked) {
           leaveSelection.textContent += " Esta data já está marcada como folga.";
         } else if (resetType) {
           leaveSelection.textContent += " Cancele " + cycleBreakLabels[resetType] +
             " desta data antes de marcar folga.";
-        } else if (isPastDate) {
-          leaveSelection.textContent += " Escolha uma data de hoje em diante.";
         } else if (hasService) {
           leaveSelection.textContent += " Remova o serviço registrado nesta data antes de marcar folga.";
         }
@@ -948,8 +944,7 @@
         var earned = earnedLeaveCount();
         if (leaveDays.length >= earned || leaveDays.indexOf(selectedDate) !== -1 ||
             cycleBreakTypeOnDate(selectedDate) ||
-            entriesForDate(selectedDate).length > 0 ||
-            selectedDate < dateKey(new Date())) {
+            entriesForDate(selectedDate).length > 0) {
           renderLeaves();
           return;
         }

@@ -1,6 +1,6 @@
 "use strict";
 
-var cacheName = "escala-app-v2";
+var cacheName = "escala-app-v3";
 var appShell = [
   "./index.html",
   "./styles.css",
